@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Calculadora do Tempo Cirúrgico — Índice de Pinóquio</title>
+  <style>
+    :root{
+      --bg1:#07101f;
+      --text:#eaf0ff;
+      --muted:#a9b6d6;
+      --stroke: rgba(125, 211, 252, .22);
+      --shadow: 0 20px 60px rgba(0,0,0,.35);
+      --radius: 22px;
+      --danger: rgba(251,113,133,.95);
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 20% 10%, #1b2b55 0%, var(--bg1) 55%, #040814 100%);
+      color:var(--text);
+      min-height:100vh;
+      display:flex;
+      justify-content:center;
+      padding:14px;
+    }
+
+    .wrap{
+      width:min(620px, 100%); /* 1 coluna p/ caber no celular */
+      display:grid;
+      gap:12px;
+      padding-top:4px;
+    }
+
+    header{ padding:6px 8px 0; display:flex; flex-direction:column; gap:6px; }
+    h1{ margin:0; font-size: clamp(20px, 5vw, 30px); letter-spacing:-.6px; line-height:1.1; }
+    .sub{ margin:0; color:var(--muted); font-size: clamp(12px, 3.2vw, 14px); line-height:1.35; }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .card-body{ padding:14px; display:grid; gap:12px; }
+
+    label{ font-size:12px; color:var(--muted); display:block; margin-bottom:6px; }
+    select, input{
+      width:100%;
+      padding:13px 13px;
+      border-radius:16px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.25);
+      color: var(--text);
+      outline:none;
+      font-size:16px;
+    }
+
+    .row{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+    @media (max-width: 520px){ .row{ grid-template-columns:1fr; } }
+
+    .btn{
+      border:0;
+      border-radius: 24px;
+      padding: 18px 16px;
+      font-weight:1000;
+      letter-spacing:.5px;
+      cursor:pointer;
+      user-select:none;
+      width:100%;
+      min-height: 68px;
+      font-size: clamp(16px, 4.3vw, 22px);
+      transition: transform .06s ease, opacity .12s ease;
+    }
+    .btn:active{ transform: scale(.99); }
+    .btn-primary{
+      background: linear-gradient(135deg, rgba(125,211,252,1), rgba(59,130,246,1));
+      color:#061021;
+    }
+    .btn-secondary{
+      background: rgba(255,255,255,.07);
+      color: var(--text);
+      border:1px solid rgba(255,255,255,.12);
+      min-height: 54px;
+      font-size: 16px;
+      font-weight:900;
+    }
+    .btn:disabled{ opacity:.55; cursor:not-allowed; }
+
+    .result{
+      padding:14px;
+      border-top: 1px solid rgba(255,255,255,.08);
+      background: rgba(0,0,0,.18);
+      display:grid;
+      gap:10px;
+      position: relative;
+    }
+
+    .two{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+    @media (max-width: 520px){ .two{ grid-template-columns:1fr; } }
+
+    .kpi{
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      border-radius: 18px;
+      padding:12px;
+    }
+    .kpi .t{ color:var(--muted); font-size:12px; margin:0 0 6px 0; }
+    .kpi .v{ margin:0; font-size:18px; font-weight:1100; }
+
+    .headline{ font-size: clamp(18px, 5vw, 28px); font-weight:1200; letter-spacing:-.6px; margin:0; line-height:1.15; }
+    .small{ margin:0; color: var(--muted); font-size: 14px; line-height:1.45; }
+
+    .pillRow{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      margin-bottom:8px;
+    }
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.22);
+      color: var(--muted);
+      font-size:12px;
+      width: fit-content;
+      white-space: nowrap;
+    }
+
+    /* Pinóquio */
+    .pinoBox{
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.20);
+      border-radius: 18px;
+      padding: 12px;
+      overflow: visible; /* nariz pode sair da tela */
+      position: relative;
+    }
+
+    /* FAIL overlay */
+    .failOverlay{
+      position:absolute; inset:0;
+      display:none;
+      align-items:center; justify-content:center;
+      background: rgba(0,0,0,.58);
+      backdrop-filter: blur(4px);
+      z-index: 6;
+      padding: 12px;
+    }
+    .failOverlay.on{ display:flex; }
+    .failCard{
+      width:min(520px, 92%);
+      border-radius: 22px;
+      border:1px solid rgba(251,113,133,.38);
+      background: linear-gradient(180deg, rgba(251,113,133,.16), rgba(0,0,0,.35));
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .failBig{
+      margin:0;
+      font-size: clamp(22px, 6vw, 40px);
+      font-weight:1200;
+      letter-spacing: 1.2px;
+      color: rgba(255,255,255,.95);
+    }
+    .failSub{
+      margin:10px 0 0;
+      color: rgba(233,242,255,.90);
+      line-height:1.35;
+      font-size: 14px;
+    }
+
+    footer{
+      color: rgba(233, 242, 255, .55);
+      font-size:12px;
+      text-align:center;
+      padding: 2px 0 6px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🕒 Índice de Pinóquio do Cirurgião</h1>
+      <p class="sub">Você digita o tempo “rapidinho”. A calculadora devolve o tempo real + o nariz correspondente.</p>
+    </header>
+
+    <section class="card" aria-label="Calculadora">
+      <div class="card-body">
+        <div class="row">
+          <div>
+            <label for="specialty">Especialidade</label>
+            <select id="specialty"></select>
+          </div>
+          <div>
+            <label for="surgeon">Perfil (comédia)</label>
+            <select id="surgeon"></select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="hours">Tempo prometido (horas)</label>
+            <input id="hours" type="number" min="0" step="1" placeholder="Ex.: 1" />
+          </div>
+          <div>
+            <label for="minutes">Tempo prometido (minutos)</label>
+            <input id="minutes" type="number" min="0" max="59" step="1" placeholder="Ex.: 30" />
+          </div>
+        </div>
+
+        <button id="btnCalc" class="btn btn-primary">CALCULAR</button>
+        <button id="btnReset" class="btn btn-secondary" type="button">RESET</button>
+      </div>
+
+      <div class="result" aria-label="Resultado" id="result">
+        <div class="failOverlay" id="failOverlay" aria-hidden="true">
+          <div class="failCard">
+            <p class="failBig">FAIL</p>
+            <p class="failSub" id="failMsg">
+              Fator de mentira tão alto que não conseguimos calcular.<br/>
+              (Isso não é bug. É “cirurgião plástico”.)
+            </p>
+          </div>
+        </div>
+
+        <div class="two">
+          <div class="kpi">
+            <p class="t">Tempo prometido</p>
+            <p class="v" id="kpiPromised">—</p>
+          </div>
+          <div class="kpi">
+            <p class="t">Tempo “real” estimado</p>
+            <p class="v" id="kpiReal">—</p>
+          </div>
+        </div>
+
+        <p class="headline" id="headline">Resultado aparece aqui.</p>
+        <p class="small" id="details">Ao calcular, o Pinóquio nasce com o nariz crescendo.</p>
+
+        <div class="pinoBox" id="pinoBox" style="margin-top:10px; display:none;">
+          <div class="pillRow">
+            <div class="pill" id="pillIndex">Índice: —</div>
+            <div class="pill" id="pillFactor" style="display:none;">Fator: —</div>
+          </div>
+
+          <svg id="pinoSvg" width="100%" height="170" viewBox="0 0 560 170" role="img" aria-label="Pinóquio com nariz variável" style="overflow:visible;">
+            <circle cx="160" cy="85" r="60" fill="rgba(255,224,189,.95)" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
+            <path d="M110,68 C120,32 205,32 214,71 C205,56 190,52 160,52 C140,52 125,56 110,68 Z"
+                  fill="rgba(139,69,19,.9)"/>
+            <path d="M120,34 L200,34 L190,10 L130,10 Z" fill="rgba(34,197,94,.75)" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
+            <rect x="118" y="32" width="86" height="10" fill="rgba(220,38,38,.75)" />
+
+            <circle cx="140" cy="80" r="8" fill="rgba(255,255,255,.95)"/>
+            <circle cx="180" cy="80" r="8" fill="rgba(255,255,255,.95)"/>
+            <circle cx="142" cy="81" r="3.5" fill="rgba(0,0,0,.75)"/>
+            <circle cx="182" cy="81" r="3.5" fill="rgba(0,0,0,.75)"/>
+
+            <circle cx="125" cy="100" r="7" fill="rgba(251,113,133,.35)"/>
+            <circle cx="195" cy="100" r="7" fill="rgba(251,113,133,.35)"/>
+
+            <path d="M140,116 C155,130 170,130 185,116" stroke="rgba(111,63,45,.9)" stroke-width="4" fill="none" stroke-linecap="round"/>
+
+            <rect id="nose" x="210" y="86" width="70" height="14" rx="7" fill="rgba(255,224,189,.95)" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
+            <circle id="noseTip" cx="280" cy="93" r="7" fill="rgba(255,224,189,.95)" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
+
+            <path d="M150,150 L170,150 L160,165 Z" fill="rgba(59,130,246,.85)"/>
+            <circle cx="160" cy="145" r="6" fill="rgba(59,130,246,.85)"/>
+          </svg>
+
+          <p class="small" id="pinoCaption" style="margin-top:8px;">
+            Nariz aumenta com o Índice (tempo_real / tempo_prometido).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <footer>© <span id="year"></span> — Humor do plantão (anestesia)</footer>
+  </div>
+
+<script>
+  // ====== ESPECIALIDADES (FICAM NO CÓDIGO) ======
+  const SPECIALTIES = [
+    { key:"cg",   name:"Cirurgião geral",    fator: 1.5 },
+    { key:"ob",   name:"Obstetra",           fator: 1.2 },
+    { key:"vasc", name:"Cirurgião vascular", fator: 1.4 },
+    { key:"orto", name:"Ortopedista",        fator: 2.5 },
+    { key:"card", name:"Cirurgião cardíaco", fator: 2.0 },
+    { key:"neuro",name:"Neurocirurgião",     fator: 3.0 },
+    { key:"plast",name:"Cirurgião plástico", fator: 5.0 },
+    { key:"uro",  name:"Urologista",         fator: 1.6 },
+  ];
+
+  const SURGEON_PROFILES = [
+    { key:"padrao",  name:"Padrão",               bias: 1.00 },
+    { key:"otimista",name:"Otimista",             bias: 1.08 },
+    { key:"nunca",   name:"“Nunca erra”",         bias: 1.15 },
+    { key:"plantao", name:"Plantão lotado",       bias: 1.10 },
+  ];
+
+  const PHRASES = [
+    "Ele disse: “só fechar e acabou”. Você acreditou. 🤝",
+    "“Mais 20 min” é uma constante física do universo. ⏳",
+    "A cada ‘só mais um ponto’, nasce um novo plantão. 🧵",
+    "Quando você ouve ‘vai ser rápido’, o relógio desacelera. 🌀",
+    "Tempo cirúrgico é tipo previsão do tempo: muda sem aviso. 🌧️",
+  ];
+
+  // ====== HELPERS ======
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  function minutesToHHMM(totalMin){
+    totalMin = Math.max(0, Math.round(totalMin));
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    return `${h}h ${pad2(m)}min`;
+  }
+
+  // ====== SCROLL SUAVE PARA O RESULTADO (celular) ======
+  function scrollToResult(){
+    // leve atraso para o nariz "nascer" e ainda assim trazer o bloco pra tela
+    setTimeout(() => {
+      $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+  }
+
+  // ====== ÁUDIO (WebAudio) ======
+  let audioCtx = null;
+  let activeNodes = [];
+
+  function ensureAudio(){
+    if (!audioCtx){
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  }
+
+  function stopAllAudio(){
+    try{
+      activeNodes.forEach(n => {
+        try{ n.stop?.(); } catch(e){}
+        try{ n.disconnect?.(); } catch(e){}
+      });
+    } finally {
+      activeNodes = [];
+    }
+  }
+
+  function playTone(freq, start, dur, type="sine", gain=0.06){
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(gain, start + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(start);
+    osc.stop(start + dur + 0.03);
+
+    activeNodes.push(osc);
+    activeNodes.push(g);
+  }
+
+  function playFunny(){
+    ensureAudio();
+    stopAllAudio();
+    const t0 = audioCtx.currentTime + 0.02;
+    const notes = [659, 784, 880, 784, 988, 880, 784, 659];
+    notes.forEach((f, i) => playTone(f, t0 + i*0.10, 0.09, "square", 0.05));
+    playTone(196, t0 + 0.90, 0.12, "sine", 0.07);
+    playTone(392, t0 + 1.02, 0.10, "sine", 0.05);
+  }
+
+  function playFailDramaSiren(){
+    ensureAudio();
+    stopAllAudio();
+    const t0 = audioCtx.currentTime + 0.02;
+
+    const drama = [523, 494, 440, 392, 349];
+    drama.forEach((f, i) => playTone(f, t0 + i*0.18, 0.16, "sawtooth", 0.05));
+
+    const s0 = t0 + 1.0;
+    for (let i=0;i<12;i++){
+      const f = (i%2===0) ? 880 : 660;
+      playTone(f, s0 + i*0.12, 0.11, "square", 0.06);
+    }
+  }
+
+  // ====== PINÓQUIO (nariz) ======
+  function setNoseLength(px){
+    const nose = $("nose");
+    const tip = $("noseTip");
+    nose.setAttribute("width", String(px));
+    tip.setAttribute("cx", String(210 + px));
+  }
+
+  function animateNoseTo(targetPx, ms=500){
+    const startPx = Number($("nose").getAttribute("width")) || 70;
+    const start = performance.now();
+
+    function step(now){
+      const t = clamp((now - start) / ms, 0, 1);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const cur = startPx + (targetPx - startPx) * eased;
+      setNoseLength(cur);
+      if (t < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function setFail(on){
+    const ov = $("failOverlay");
+    ov.classList.toggle("on", on);
+    ov.setAttribute("aria-hidden", String(!on));
+
+    $("btnCalc").disabled = on;
+    $("specialty").disabled = on;
+    $("surgeon").disabled = on;
+    $("hours").disabled = on;
+    $("minutes").disabled = on;
+  }
+
+  function resetAll(){
+    stopAllAudio();
+    $("hours").value = "";
+    $("minutes").value = "";
+    $("kpiPromised").textContent = "—";
+    $("kpiReal").textContent = "—";
+    $("headline").textContent = "Resultado aparece aqui.";
+    $("details").textContent = "Ao calcular, o Pinóquio nasce com o nariz crescendo.";
+    $("pinoBox").style.display = "none";
+    $("pillFactor").style.display = "none";
+    setNoseLength(70);
+    setFail(false);
+  }
+
+  function calculate(){
+    const spec = SPECIALTIES.find(s => s.key === $("specialty").value);
+    const prof = SURGEON_PROFILES.find(p => p.key === $("surgeon").value);
+
+    const h = Number($("hours").value || 0);
+    const m = Number($("minutes").value || 0);
+
+    if ((h === 0 && m === 0) || h < 0 || m < 0 || m > 59){
+      $("headline").textContent = "Coloque um tempo válido (horas e/ou minutos).";
+      $("details").textContent = "Minutos de 0 a 59. Se for ‘rapidinho’, pelo menos finja com números. 😅";
+      return;
+    }
+
+    const promisedMin = (h * 60) + m;
+    const realMin = promisedMin * spec.fator * prof.bias;
+    const index = realMin / promisedMin;
+
+    // Mostrar bloco do Pinóquio e já trazer para a tela (celular)
+    $("pinoBox").style.display = "block";
+    scrollToResult();
+
+    $("kpiPromised").textContent = minutesToHHMM(promisedMin);
+    $("kpiReal").textContent = minutesToHHMM(realMin);
+
+    $("pillIndex").textContent = `Índice: ${index.toFixed(2)}`;
+
+    // Mostrar fator só no resultado (se quiser ocultar, basta deixar display:none sempre)
+    $("pillFactor").style.display = "inline-flex";
+    $("pillFactor").textContent = `Fator: × ${spec.fator.toFixed(1)}`;
+
+    $("headline").textContent = `Tempo “real” estimado: ${minutesToHHMM(realMin)}`;
+    $("details").innerHTML =
+      `Especialidade: <b>${spec.name}</b><br>` +
+      `<span style="color: rgba(233,242,255,.78);">${rand(PHRASES)}</span>`;
+
+    const base = 70;
+
+    // Cirurgião plástico: FAIL "porque mente demais"
+    if (spec.key === "plast"){
+      $("failMsg").innerHTML =
+        `Fator de mentira tão alto que não conseguimos calcular.<br/>` +
+        `<span style="color: rgba(233,242,255,.88)">Esse nível de “rapidinho” excede a capacidade do sistema.</span>`;
+
+      // nariz monstruoso (fora da tela) e som de drama+sirenes
+      const target = Math.max(1500, base + (index - 1) * 700);
+      animateNoseTo(target, 650);
+      setFail(true);
+      playFailDramaSiren();
+      return;
+    }
+
+    // normal: nariz cresce mas cabível
+    const normalMax = 420;
+    const target = clamp(base + (index - 1) * 240, base, normalMax);
+    animateNoseTo(target, 450);
+    playFunny();
+  }
+
+  function populate(){
+    $("year").textContent = new Date().getFullYear();
+    $("specialty").innerHTML = SPECIALTIES.map(s => `<option value="${s.key}">${s.name}</option>`).join("");
+    $("surgeon").innerHTML = SURGEON_PROFILES.map(p => `<option value="${p.key}">${p.name}</option>`).join("");
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    populate();
+    resetAll();
+
+    $("btnCalc").addEventListener("click", () => {
+      ensureAudio();
+      calculate();
+    });
+
+    $("btnReset").addEventListener("click", resetAll);
+
+    ["hours","minutes"].forEach(id => {
+      $(id).addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { ensureAudio(); calculate(); }
+      });
+    });
+  });
+</script>
+</body>
+</html>
